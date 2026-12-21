@@ -22,8 +22,10 @@ This system provides a RESTful API for managing sensors and collecting temperatu
   - Port: `8081`
   - Features: Request routing, load balancing, Swagger UI aggregation
 
-- **Config Server** (`config-server`): Centralized configuration management
+- **Config Server** (`config-server`): Centralized configuration management (**optional**)
+  - Port: `8888`
   - Features: Environment-specific configurations, dynamic updates
+  - Not required to run the system: every service has its own `application.properties`, and the sensor service starts normally when no Config Server is reachable. To use it, the Config Server expects a local Git repository at `~/config-repo`.
 
 ### 2. Key Features
 
@@ -90,11 +92,12 @@ microservice-architecture/
    Wait for Eureka to start (usually takes 10-20 seconds)
    - Dashboard: http://localhost:8761
 
-2. **Start Config Server** (if using):
+2. **Start Config Server** (optional, can be skipped):
    ```bash
    cd config-server
    mvn spring-boot:run
    ```
+   Requires a local Git repository at `~/config-repo`. See [Architecture Components](#1-core-services).
 
 3. **Start API Gateway:**
    ```bash
@@ -104,8 +107,11 @@ microservice-architecture/
    - Gateway URL: http://localhost:8081
 
 4. **Start Room Sensors Service:**
+
+   The service needs a JWT signing secret in the `JWT_SECRET` environment variable (see [JWT Configuration](#jwt-configuration)):
    ```bash
    cd sensor-service
+   export JWT_SECRET=<your-own-random-secret>      # Windows PowerShell: $env:JWT_SECRET="<your-own-random-secret>"
    mvn spring-boot:run
    ```
    - Direct service URL: http://localhost:8080
@@ -412,17 +418,22 @@ All services register with Eureka and report their health status. Unhealthy inst
 - Eureka Server: `8761`
 - API Gateway: `8081`
 - Sensor Service: `8080` (default), can run on other ports
-- Config Server: (configured in config-server)
+- Config Server: `8888` (optional)
 
 ### JWT Configuration
 
-JWT settings are configured in `sensor-service/src/main/resources/application.properties`:
+The JWT secret is **not** stored in the repository. `sensor-service/src/main/resources/application.properties` reads it from an environment variable:
 ```properties
-jwt.secret=YourSecretKeyHere
+jwt.secret=${JWT_SECRET}
 jwt.expiration=86400000  # 24 hours in milliseconds
 ```
 
-**Important**: Change the JWT secret in production!
+Set `JWT_SECRET` before starting the sensor service. Use a random value of at least 32 bytes (256 bits), for example:
+```bash
+openssl rand -base64 64
+```
+
+If `JWT_SECRET` is not set, the sensor service refuses to start instead of falling back to a built-in key. Never commit a real secret.
 
 ## Troubleshooting
 
@@ -489,4 +500,4 @@ mvn test
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE.md file for details.
+This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
